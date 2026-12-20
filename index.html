@@ -1,989 +1,278 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Halix — Daily Readiness &amp; Recovery Intelligence</title>
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg: #070b12;
-      --surface: rgba(255, 255, 255, 0.05);
-      --surface-strong: rgba(255, 255, 255, 0.09);
-      --border: rgba(255, 255, 255, 0.10);
-      --border-strong: rgba(255, 255, 255, 0.18);
-      --text: #f3f7f8;
-      --text-muted: #98a9b3;
-      --text-subtle: #667883;
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study dashboard</title>
+<style>
+  /* ---------- Tokens ---------- */
+  :root { --bg:#0a0d14; --glass:rgba(255,255,255,.05); --border:rgba(255,255,255,.10); --text:#e9edf5; --muted:#8b94a7;
+    --accent:#6c9bff; --flame:#ff8a3d; --track:rgba(255,255,255,.08); }
+  * { box-sizing:border-box; }
+  html { background:var(--bg); }
+  body { margin:0; padding:1.5rem; color:var(--text); font:1rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-variant-numeric:tabular-nums; }
+  body::before { content:""; position:fixed; inset:0; z-index:-1;
+    background:radial-gradient(circle at 8% 8%,rgba(108,155,255,.22),transparent 40%),radial-gradient(circle at 92% 92%,rgba(130,100,255,.18),transparent 45%),radial-gradient(circle at 85% 12%,rgba(255,138,61,.08),transparent 30%); }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .wrap { max-width:72rem; margin:0 auto; }
+  h1 { margin:0; font-size:1.75rem; font-weight:600; letter-spacing:-.02em; }
+  h2 { margin:0 0 1rem; font-size:.95rem; font-weight:600; }
+  .sub, .hint { color:var(--muted); font-size:.9rem; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin-bottom:1.5rem; }
+  .who { display:flex; align-items:center; gap:1rem; }
+  .avatar { width:3rem; height:3rem; border-radius:50%; display:grid; place-items:center; font-weight:600; background:rgba(108,155,255,.18); border:1px solid var(--border); }
+  .pill { padding:.4rem .9rem; border-radius:99px; border:1px solid var(--border); background:var(--glass); font-size:.9rem; }
+  .pill b { color:var(--accent); }
 
-      --accent-1: #10b981;
-      --accent-2: #06b6d4;
-      --accent-3: #6366f1;
-      --glow-color: rgba(16, 185, 129, 0.28);
+  /* ---------- Bento grid ---------- */
+  .grid { display:grid; grid-template-columns:repeat(12,1fr); gap:1rem; }
+  .s12{grid-column:span 12} .s4{grid-column:span 4} .s5{grid-column:span 5} .s6{grid-column:span 6} .s7{grid-column:span 7} .s8{grid-column:span 8}
+  @media (max-width:900px){ .grid>*{grid-column:1/-1} body{padding:1rem} }
+  .card { padding:1.25rem; border-radius:20px; border:1px solid var(--border); background:var(--glass);
+    -webkit-backdrop-filter:blur(22px) saturate(150%); backdrop-filter:blur(22px) saturate(150%); box-shadow:0 10px 40px rgba(0,0,0,.35); }
+  .track { height:6px; border-radius:9px; background:var(--track); overflow:hidden; } .fill { height:100%; border-radius:inherit; background:var(--accent); }
 
-      --radius: 20px;
-      --radius-sm: 12px;
-      --blur: blur(22px) saturate(145%);
-      --shadow: 0 16px 40px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
-    }
+  /* Today's plan */
+  .task { display:flex; align-items:flex-start; gap:.9rem; padding:.8rem 0; border-top:1px solid var(--border); }
+  .task:first-of-type { border-top:0; }
+  .chk { flex:none; width:1.6rem; height:1.6rem; border-radius:50%; border:1.5px solid var(--muted); background:none; color:transparent; line-height:1; }
+  .chk.on { background:var(--accent); border-color:var(--accent); color:var(--bg); font-weight:700; }
+  .task .t { flex:1; min-width:0; } .task.done .t span { color:var(--muted); text-decoration:line-through; }
+  .tag { display:inline-block; margin-bottom:.15rem; padding:0 .5rem; border-radius:99px; border:1px solid var(--border); color:var(--accent); font-size:.75rem; }
+  .xp { color:var(--muted); font-size:.85rem; white-space:nowrap; padding-top:.2rem; }
 
-    body[data-tier="moderate"] {
-      --accent-1: #f59e0b;
-      --accent-2: #06b6d4;
-      --accent-3: #3b82f6;
-      --glow-color: rgba(245, 158, 11, 0.24);
-    }
+  /* Streak */
+  .streak { display:flex; align-items:center; gap:1rem; }
+  .flame { width:4.5rem; height:4.5rem; filter:drop-shadow(0 0 16px rgba(255,138,61,.55)); } .flame.off { filter:none; opacity:.3; }
+  .big { font-size:3.25rem; font-weight:700; line-height:1; letter-spacing:-.03em; }
+  .week { display:flex; justify-content:space-between; margin-top:1.25rem; }
+  .dot { width:2.1rem; height:2.1rem; border-radius:50%; display:grid; place-items:center; font-size:.75rem; color:var(--muted); border:1px solid var(--border); }
+  .dot.on { background:rgba(255,138,61,.18); border-color:var(--flame); color:var(--flame); } .dot.now { box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--muted); }
 
-    body[data-tier="recover"] {
-      --accent-1: #f43f5e;
-      --accent-2: #a855f7;
-      --accent-3: #6366f1;
-      --glow-color: rgba(244, 63, 94, 0.26);
-    }
+  /* Overall + XP */
+  .ring { display:flex; align-items:center; gap:1.25rem; } .ring svg { flex:none; width:8rem; height:8rem; transform:rotate(-90deg); }
+  .ring .num { font-size:1.9rem; font-weight:700; }
+  .xphead { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:.5rem; }
+  .bars { display:flex; align-items:flex-end; gap:.6rem; height:8.5rem; margin-top:1.25rem; }
+  .bars div { flex:1; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:.25rem; font-size:.75rem; color:var(--muted); }
+  .bars i { width:100%; min-height:3px; border-radius:6px 6px 2px 2px; background:linear-gradient(var(--accent),rgba(108,155,255,.3)); }
 
-    *, *::before, *::after { box-sizing: border-box; }
-    html { min-height: 100%; }
+  /* Courses */
+  .course { margin-bottom:1rem; } .course:last-child { margin-bottom:0; }
+  .course .top { display:flex; justify-content:space-between; gap:.75rem; margin-bottom:.4rem; font-size:.95rem; }
+  .course .meta { display:flex; justify-content:space-between; margin-top:.3rem; font-size:.8rem; color:var(--muted); }
 
-    body {
-      margin: 0;
-      padding: 0;
-      min-height: 100vh;
-      font-family: var(--font);
-      font-size: 14px;
-      line-height: 1.5;
-      color: var(--text);
-      background-color: var(--bg);
-      background-image:
-        radial-gradient(circle at 18% 12%, var(--glow-color), transparent 42%),
-        radial-gradient(circle at 84% 16%, rgba(99, 102, 241, 0.22), transparent 44%),
-        radial-gradient(circle at 75% 88%, rgba(6, 182, 212, 0.14), transparent 44%),
-        linear-gradient(160deg, #070b12 0%, #0b1220 50%, #090d16 100%);
-      background-attachment: fixed;
-      -webkit-font-smoothing: antialiased;
-    }
+  /* Heatmap */
+  .heat { display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,1fr); grid-auto-columns:1fr; gap:4px; }
+  .cell { aspect-ratio:1; border-radius:3px; background:rgba(255,255,255,.06); }
+  .l1{background:rgba(108,155,255,.30)} .l2{background:rgba(108,155,255,.60)} .l3{background:rgba(108,155,255,.95)} .fut{opacity:.2}
+  .legend { display:flex; align-items:center; justify-content:flex-end; gap:4px; margin-top:.75rem; font-size:.75rem; color:var(--muted); } .legend .cell { width:.8rem; }
+  .timebar { display:flex; align-items:center; justify-content:space-between; gap:1.5rem; flex-wrap:wrap; }
+  .clock { font-size:2.5rem; font-weight:700; letter-spacing:-.02em; line-height:1.1; }
+  .cd { display:flex; gap:.6rem; } .cd > div { min-width:4.2rem; padding:.6rem .5rem; text-align:center; border-radius:14px; border:1px solid var(--border); background:var(--track); }
+  .cd b { display:block; font-size:1.8rem; line-height:1.1; } .cd span { font-size:.75rem; color:var(--muted); }
+  .cdwrap { text-align:right; } .cdwrap .sub { margin-bottom:.5rem; }
+  @media (max-width:900px){ .cdwrap { text-align:left; } }
 
-    button, input, select { font-family: inherit; color: inherit; }
-
-    .app { max-width: 1060px; margin: 0 auto; padding: 28px 20px 64px; }
-
-    .header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 24px;
-    }
-
-    .brand { display: flex; align-items: center; gap: 12px; }
-
-    .logo-mark {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, var(--accent-1), var(--accent-2), var(--accent-3));
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 6px 20px var(--glow-color);
-    }
-
-    .brand-text h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
-    .brand-text span { font-size: 12px; color: var(--text-muted); }
-    .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-
-    .date-pill {
-      font-size: 12.5px;
-      color: var(--text-muted);
-      padding: 6px 13px;
-      border-radius: 999px;
-      background: var(--surface);
-      backdrop-filter: var(--blur);
-      -webkit-backdrop-filter: var(--blur);
-      border: 1px solid var(--border);
-    }
-
-    .btn-save {
-      cursor: pointer;
-      padding: 7px 14px;
-      border-radius: 999px;
-      font-size: 12.5px;
-      font-weight: 600;
-      color: #051110;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
-      box-shadow: 0 6px 20px var(--glow-color);
-      transition: transform 0.12s ease, opacity 0.15s ease;
-    }
-    .btn-save:hover { opacity: 0.94; transform: translateY(-1px); }
-
-    .btn-ghost {
-      cursor: pointer;
-      padding: 6px 13px;
-      border-radius: 999px;
-      font-size: 12.5px;
-      font-weight: 550;
-      color: var(--text);
-      background: var(--surface);
-      backdrop-filter: var(--blur);
-      -webkit-backdrop-filter: var(--blur);
-      border: 1px solid var(--border);
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .btn-ghost:hover { background: var(--surface-strong); border-color: var(--border-strong); }
-
-    .nav-badge {
-      font-size: 11px;
-      padding: 1px 6px;
-      border-radius: 999px;
-      background: var(--glow-color);
-      color: #fff;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .hero-grid { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 18px; margin-bottom: 18px; }
-
-    .card {
-      background: var(--surface);
-      backdrop-filter: var(--blur);
-      -webkit-backdrop-filter: var(--blur);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 22px;
-    }
-
-    .score-card {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-      justify-content: space-between;
-      gap: 14px;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .score-ring-wrap { position: relative; width: 244px; height: 244px; display: flex; align-items: center; justify-content: center; }
-    .score-ring-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-    .ring-track { fill: none; stroke: rgba(255, 255, 255, 0.08); stroke-width: 18; }
-    .ring-progress {
-      fill: none;
-      stroke: url(#halixGrad);
-      stroke-width: 18;
-      stroke-linecap: round;
-      transition: stroke-dashoffset 0.35s ease;
-      filter: drop-shadow(0 0 12px var(--glow-color));
-    }
-
-    .score-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
-    .score-eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--text-muted); font-weight: 600; margin-bottom: 4px; }
-    .score-number {
-      font-size: 64px;
-      font-weight: 750;
-      letter-spacing: -0.04em;
-      line-height: 1;
-      font-variant-numeric: tabular-nums;
-      background: linear-gradient(135deg, #ffffff 30%, var(--accent-2) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-    .score-tier-badge {
-      margin-top: 10px;
-      font-size: 12px;
-      font-weight: 650;
-      padding: 4px 12px;
-      border-radius: 999px;
-      background: var(--glow-color);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      color: #ffffff;
-    }
-
-    .guidance-headline { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; margin: 0; }
-    .guidance-copy { font-size: 13px; color: var(--text-muted); margin: 4px 0 0; }
-
-    .tier-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
-    .tier-pill {
-      font-size: 11.5px;
-      font-weight: 550;
-      padding: 7px 6px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid var(--border);
-      color: var(--text-subtle);
-    }
-    .tier-pill.active { color: #fff; background: var(--surface-strong); border-color: var(--accent-1); }
-
-    .card-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
-    .card-title-row h2 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
-    .preset-row { display: flex; gap: 6px; flex-wrap: wrap; }
-    .preset-btn {
-      cursor: pointer;
-      font-size: 11.5px;
-      font-weight: 550;
-      padding: 4px 10px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.04);
-      color: var(--text-muted);
-    }
-    .preset-btn:hover { background: var(--surface-strong); color: var(--text); }
-
-    .metrics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .metric-card {
-      background: rgba(255, 255, 255, 0.035);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px 15px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .metric-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-    .metric-name { font-size: 12px; font-weight: 550; color: var(--text-muted); }
-    .metric-value { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
-    .metric-unit { font-size: 12px; font-weight: 500; color: var(--text-subtle); margin-left: 3px; }
-    .delta-badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .delta-good { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
-    .delta-warn { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
-    .delta-bad { background: rgba(244, 63, 94, 0.16); color: #fda4af; }
-    .metric-slider { width: 100%; accent-color: var(--accent-2); cursor: pointer; }
-    .metric-baseline { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-subtle); }
-
-    .lower-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; }
-    .insight-list { display: flex; flex-direction: column; gap: 10px; }
-    .insight-item {
-      background: rgba(255, 255, 255, 0.035);
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--accent-2);
-      border-radius: 12px;
-      padding: 12px 14px;
-    }
-    .insight-item.warn { border-left-color: #f59e0b; }
-    .insight-item.bad { border-left-color: #f43f5e; }
-    .insight-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; margin-bottom: 3px; }
-    .insight-body { font-size: 12.5px; color: var(--text-muted); margin: 0; }
-
-    .prescription-box {
-      margin-top: 12px;
-      padding: 14px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.09), rgba(6, 182, 212, 0.07), rgba(99, 102, 241, 0.08));
-      border: 1px solid var(--border-strong);
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
-    }
-    .rx-item .rx-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-subtle); }
-    .rx-item .rx-val { font-size: 13.5px; font-weight: 650; margin-top: 2px; }
-
-    .trend-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; align-items: end; height: 170px; padding-top: 18px; }
-    .trend-col { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
-    .trend-score { font-size: 11px; font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-    .trend-track { width: 100%; max-width: 34px; height: 115px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); border-radius: 999px; display: flex; align-items: flex-end; overflow: hidden; }
-    .trend-fill { width: 100%; border-radius: 999px; transition: height 0.28s ease; }
-    .trend-fill.peak { background: linear-gradient(180deg, #10b981, #06b6d4); }
-    .trend-fill.moderate { background: linear-gradient(180deg, #f59e0b, #06b6d4); }
-    .trend-fill.recover { background: linear-gradient(180deg, #f43f5e, #a855f7); }
-    .trend-day { font-size: 11px; color: var(--text-subtle); }
-    .trend-col.is-today .trend-day, .trend-col.is-today .trend-score { color: #ffffff; font-weight: 650; }
-    .trend-note { margin-top: 14px; font-size: 12px; color: var(--text-subtle); display: flex; justify-content: space-between; align-items: center; }
-
-    /* My Tasks Section */
-    .tasks-section { margin-top: 18px; }
-    .tasks-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
-    .tasks-tabs { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border); gap: 2px; }
-    .task-tab-btn { cursor: pointer; font-size: 12px; font-weight: 550; padding: 5px 12px; border-radius: 999px; border: none; background: transparent; color: var(--text-muted); }
-    .task-tab-btn.active { background: var(--surface-strong); color: var(--text); }
-    .task-day-nav { display: flex; align-items: center; gap: 6px; }
-    .task-day-label { font-size: 12.5px; font-weight: 600; min-width: 110px; text-align: center; }
-    .task-icon-btn { cursor: pointer; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.04); color: var(--text); border-radius: 8px; padding: 4px 9px; font-size: 12px; }
-    .task-icon-btn:hover { background: var(--surface-strong); }
-
-    .task-add-form {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      padding: 9px 12px;
-      margin-bottom: 14px;
-      border-radius: 14px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid var(--border);
-    }
-    .task-add-form:focus-within { border-color: var(--accent-2); }
-    .task-add-input { flex: 1 1 200px; border: none; background: transparent; color: var(--text); font-size: 13.5px; padding: 5px 4px; min-width: 0; }
-    .task-add-input:focus { outline: none; }
-    .task-add-input::placeholder { color: var(--text-subtle); }
-    .task-select { border: 1px solid var(--border); background: rgba(11, 18, 32, 0.72); color: var(--text); border-radius: 8px; padding: 5px 8px; font-size: 12px; cursor: pointer; }
-
-    .task-list { display: flex; flex-direction: column; gap: 8px; }
-    .task-row {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      gap: 12px;
-      align-items: center;
-      padding: 11px 14px;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.035);
-      border: 1px solid var(--border);
-    }
-    .task-row.is-done { opacity: 0.72; background: rgba(16, 185, 129, 0.06); border-color: rgba(16, 185, 129, 0.2); }
-    .task-row.is-overdue { background: rgba(244, 63, 94, 0.08); border-color: rgba(244, 63, 94, 0.28); border-left: 3px solid #f43f5e; }
-    .task-row.is-in-progress { border-left: 3px solid var(--accent-2); }
-
-    .task-check {
-      cursor: pointer;
-      width: 20px;
-      height: 20px;
-      border-radius: 6px;
-      border: 1.5px solid var(--border-strong);
-      background: rgba(255, 255, 255, 0.06);
-      color: transparent;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 12px;
-      font-weight: 700;
-      flex-shrink: 0;
-    }
-    .task-row.is-done .task-check { background: var(--accent-1); border-color: var(--accent-1); color: #051110; }
-    .task-row.is-in-progress .task-check { border-color: var(--accent-2); color: var(--accent-2); }
-
-    .task-info { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-    .task-title { font-size: 13.5px; font-weight: 550; word-break: break-word; }
-    .task-row.is-done .task-title { text-decoration: line-through; color: var(--text-muted); }
-    .task-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 11px; color: var(--text-subtle); }
-    .task-chip { padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border); color: var(--text-muted); }
-    .task-chip.high { color: #fda4af; border-color: rgba(244, 63, 94, 0.3); }
-    .task-chip.overdue { color: #fda4af; background: rgba(244, 63, 94, 0.16); border-color: rgba(244, 63, 94, 0.3); }
-    .task-chip.readiness-tip { color: #fcd34d; background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.28); }
-    .task-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .task-del-btn { cursor: pointer; border: none; background: transparent; color: var(--text-subtle); font-size: 12px; padding: 4px 7px; border-radius: 6px; }
-    .task-del-btn:hover { background: rgba(244, 63, 94, 0.16); color: #fda4af; }
-    .task-empty { text-align: center; padding: 24px 16px; font-size: 13px; color: var(--text-subtle); border: 1px dashed var(--border); border-radius: 12px; }
-
-    .toast {
-      position: fixed;
-      bottom: 22px;
-      left: 50%;
-      transform: translateX(-50%);
-      padding: 9px 16px;
-      border-radius: 999px;
-      font-size: 12.5px;
-      font-weight: 550;
-      color: #fff;
-      background: rgba(15, 23, 32, 0.9);
-      border: 1px solid var(--border-strong);
-      backdrop-filter: var(--blur);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
-      z-index: 40;
-    }
-    .hidden { display: none !important; }
-
-    @media (max-width: 880px) { .hero-grid, .lower-grid { grid-template-columns: 1fr; } }
-    @media (max-width: 640px) { .task-row { grid-template-columns: auto minmax(0, 1fr); } .task-controls { grid-column: 2; } }
-    @media (max-width: 560px) { .app { padding: 18px 14px 48px; } .metrics-grid, .prescription-box { grid-template-columns: 1fr; } }
-  </style>
+  /* Exams section */
+  .exams-head { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:1rem; gap:.5rem; flex-wrap:wrap; }
+  .exams-head h2 { margin:0; }
+  .exams { display:grid; grid-template-columns:repeat(auto-fit,minmax(10.5rem,1fr)); gap:.7rem; }
+  .ex { display:flex; flex-direction:column; gap:.2rem; padding:.9rem; border-radius:14px; border:1px solid var(--border); background:var(--track); transition:border-color .2s; }
+  .ex .ex-top { display:flex; justify-content:space-between; align-items:center; gap:.4rem; }
+  .ex b { font-size:1.05rem; }
+  .ex .ex-code { font-size:.72rem; color:var(--muted); }
+  .ex .ex-name { font-size:.8rem; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ex .ex-date { font-size:.9rem; margin-top:.35rem; font-weight:500; }
+  .ex small { color:var(--muted); font-size:.78rem; }
+  .ex.next { border-color:var(--accent); background:rgba(108,155,255,.10); }
+  .ex.next small { color:var(--accent); font-weight:600; }
+  .ex.past { opacity:.45; }
+  footer { margin-top:1.5rem; text-align:center; }
+</style>
 </head>
-<body data-tier="peak">
-  <div class="app">
-    <header class="header">
-      <div class="brand">
-        <div class="logo-mark" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#061214" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="22 12 18 12 15 20 9 4 6 12 2 12"></polyline>
-          </svg>
-        </div>
-        <div class="brand-text">
-          <h1>Halix</h1>
-          <span>Daily Readiness &amp; Recovery Intelligence</span>
-        </div>
-      </div>
-
-      <div class="header-right">
-        <button type="button" class="btn-ghost" id="jumpTasksBtn">My Tasks <span class="nav-badge" id="navTaskBadge">0/0</span></button>
-        <span class="date-pill" id="morningDate"></span>
-        <button type="button" class="btn-save" id="logTodayBtn">Log Morning Check-In</button>
-      </div>
-    </header>
-
-    <section class="hero-grid">
-      <div class="card score-card">
-        <div class="score-ring-wrap">
-          <svg class="score-ring-svg" viewBox="0 0 220 220" aria-label="Readiness score gauge">
-            <defs>
-              <linearGradient id="halixGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" id="gradStop1" stop-color="#10b981"></stop>
-                <stop offset="55%" id="gradStop2" stop-color="#06b6d4"></stop>
-                <stop offset="100%" id="gradStop3" stop-color="#6366f1"></stop>
-              </linearGradient>
-            </defs>
-            <circle class="ring-track" cx="110" cy="110" r="90"></circle>
-            <circle class="ring-progress" id="ringProgress" cx="110" cy="110" r="90"></circle>
-          </svg>
-          <div class="score-center">
-            <span class="score-eyebrow">Readiness</span>
-            <span class="score-number" id="scoreNumber">86</span>
-            <span class="score-tier-badge" id="tierBadge">Peak · Train Hard</span>
-          </div>
-        </div>
-
-        <div>
-          <h2 class="guidance-headline" id="guidanceHeadline">Green light for high intensity</h2>
-          <p class="guidance-copy" id="guidanceCopy"></p>
-        </div>
-
-        <div class="tier-actions" aria-label="Readiness bands">
-          <div class="tier-pill" id="pillRecover">0–59 · Recover</div>
-          <div class="tier-pill" id="pillModerate">60–79 · Moderate</div>
-          <div class="tier-pill active" id="pillPeak">80–100 · Train Hard</div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title-row">
-          <h2>Overnight Recovery Signals</h2>
-          <div class="preset-row">
-            <button type="button" class="preset-btn" data-preset="peak">Peak</button>
-            <button type="button" class="preset-btn" data-preset="moderate">Moderate</button>
-            <button type="button" class="preset-btn" data-preset="recover">Fatigued</button>
-          </div>
-        </div>
-
-        <div class="metrics-grid">
-          <div class="metric-card">
-            <div class="metric-top">
-              <div>
-                <div class="metric-name">HRV (RMSSD)</div>
-                <div class="metric-value"><span id="hrvVal">78</span><span class="metric-unit">ms</span></div>
-              </div>
-              <span class="delta-badge delta-good" id="hrvDelta">+10 ms</span>
-            </div>
-            <input type="range" min="25" max="120" value="78" class="metric-slider" id="hrvSlider" aria-label="HRV in milliseconds" />
-            <div class="metric-baseline"><span>Baseline: 68 ms</span><span>Higher is better</span></div>
-          </div>
-
-          <div class="metric-card">
-            <div class="metric-top">
-              <div>
-                <div class="metric-name">Resting Heart Rate</div>
-                <div class="metric-value"><span id="rhrVal">49</span><span class="metric-unit">bpm</span></div>
-              </div>
-              <span class="delta-badge delta-good" id="rhrDelta">-3 bpm</span>
-            </div>
-            <input type="range" min="40" max="80" value="49" class="metric-slider" id="rhrSlider" aria-label="Resting heart rate" />
-            <div class="metric-baseline"><span>Baseline: 52 bpm</span><span>Lower is better</span></div>
-          </div>
-
-          <div class="metric-card">
-            <div class="metric-top">
-              <div>
-                <div class="metric-name">Sleep Quality</div>
-                <div class="metric-value"><span id="sleepVal">88</span><span class="metric-unit">%</span></div>
-              </div>
-              <span class="delta-badge delta-good" id="sleepDelta">+8%</span>
-            </div>
-            <input type="range" min="35" max="100" value="88" class="metric-slider" id="sleepSlider" aria-label="Sleep quality percentage" />
-            <div class="metric-baseline"><span>Baseline: 80%</span><span>Deep + REM mix</span></div>
-          </div>
-
-          <div class="metric-card">
-            <div class="metric-top">
-              <div>
-                <div class="metric-name">Respiratory Rate</div>
-                <div class="metric-value"><span id="respVal">13.8</span><span class="metric-unit">br/min</span></div>
-              </div>
-              <span class="delta-badge delta-good" id="respDelta">-0.2</span>
-            </div>
-            <input type="range" min="11" max="20" step="0.1" value="13.8" class="metric-slider" id="respSlider" aria-label="Respiratory rate" />
-            <div class="metric-baseline"><span>Baseline: 14.0</span><span>Stable is optimal</span></div>
-          </div>
-        </div>
-      </div>
+<body>
+<div class="wrap">
+  <header>
+    <div class="who"><div class="avatar">I</div><div><h1>Welcome back, Ishaan</h1><div class="sub" id="lead"></div></div></div>
+    <div class="pill" id="level"></div>
+  </header>
+  <main class="grid">
+    <section class="card s12 timebar" id="time">
+      <div><div class="clock" id="clock"></div><div class="sub" id="clockdate"></div></div>
+      <div class="cdwrap"><div class="sub" id="cdlabel"></div>
+        <div class="cd"><div><b id="cd-d">00</b><span>days</span></div><div><b id="cd-h">00</b><span>hours</span></div><div><b id="cd-m">00</b><span>min</span></div><div><b id="cd-s">00</b><span>sec</span></div></div></div>
     </section>
+    <section class="card s12" id="exams"></section>
+    <section class="card s7" id="plan"></section>
+    <section class="card s5" id="streak"></section>
+    <section class="card s4" id="overall"></section>
+    <section class="card s8" id="xp"></section>
+    <section class="card s6" id="courses"></section>
+    <section class="card s6" id="heat"></section>
+  </main>
+  <footer class="hint">Progress is saved in this browser.</footer>
+</div>
 
-    <section class="lower-grid">
-      <div class="card">
-        <div class="card-title-row">
-          <h2>Contextual Recovery Insights</h2>
-          <span style="font-size:11.5px; color:var(--text-subtle);">Simulated AI guidance</span>
-        </div>
+<script>
+/* ---------- Study plan data (from your timetable) ---------- */
+const COURSES = {
+  FLAT: { n: 'Formal Language & Automata Theory', c: 'TIT-235', e: '2026-12-28' },
+  DE:   { n: 'Digital Electronics',               c: 'TCT-202', e: '2026-12-29' },
+  FIT:  { n: 'Fundamentals of IT',                c: 'TIT-234', e: '2026-12-31' },
+  DSA:  { n: 'Data Structures & Algorithms',      c: 'TIT-233', e: '2027-01-02' },
+  ENG:  { n: 'English Communication',             c: '',        e: '2027-01-11' },
+  PS:   { n: 'Probability & Statistics',          c: '',        e: '2027-01-13' },
+};
+// [date, "COURSE|topic" ...]  A leading "!" marks an exam. First block is morning/afternoon, second is evening.
+const ROWS = [
+  ['12-22','FLAT|Units 1–2: DFA/NFA, regex, minimization','DE|Unit 1: Number systems, gates, Boolean algebra'],
+  ['12-23','FLAT|Units 2–3: Pumping lemma, CFG, CNF/GNF','DE|Unit 2: K-maps, Q-M, MUX, adders'],
+  ['12-24','FLAT|Unit 3: PDA, CFG equivalence, CFL closure','DE|Unit 3: Flip-flops, shift registers, counters'],
+  ['12-25','FLAT|Units 4–5: Turing machines, Rice’s theorem','DE|Units 4–5: DAC/ADC, memories, PLA, FPGA'],
+  ['12-26','FLAT|Revise Units 1–3 with past papers','FIT|Units 1–3: Concepts, hardware, LAN/WAN'],
+  ['12-27','FLAT|Revise Units 4–5, timed mock paper','DE|Formula, K-map, counter and ADC/DAC revision'],
+  ['12-28','FLAT|!FLAT exam (TIT-235)','DE|Final sprint: K-maps, counters, ADC/DAC, PLDs'],
+  ['12-29','DE|!Digital Electronics exam (TCT-202)','FIT|Unit 4: Compilers, interpreters, 4GLs'],
+  ['12-30','FIT|Unit 5 and full review: HTML/CSS, security','DSA|Units 1–2: Asymptotics, stacks, postfix'],
+  ['12-31','FIT|!Fundamentals of IT exam (TIT-234)','DSA|Units 2–3: Queues and linked lists'],
+  ['01-01','DSA|Units 3–5: Trees, AVL, sorting, hashing, graphs','DSA|Past-paper algorithms and dry runs'],
+  ['01-02','DSA|!Data Structures exam (TIT-233)'],
+  ['01-03','PS|Unit 1: Probability, random variables, Chebyshev','PS|4–5 solved numericals'],
+  ['01-04','PS|Units 1–2: Binomial, Poisson, Normal, Exponential','PS|Normal standardization practice'],
+  ['01-05','PS|Unit 3: Joint densities and Bayes’ rule','PS|Probability-tree word problems'],
+  ['01-06','PS|Unit 4: Moments, correlation, regression','PS|Spearman rank correlation practice'],
+  ['01-07','PS|Unit 5: Curve fitting and Z-tests','PS|Normal equations and Z-test numericals'],
+  ['01-08','PS|Unit 6: t-tests, F-test, chi-square','ENG|Module 1: Communication principles'],
+  ['01-09','ENG|Modules 2–3: Technical writing, CV, minutes','PS|Mixed numericals, Units 1–3'],
+  ['01-10','ENG|Modules 4–5: Speaking, GD, ethics','PS|Formula and test-selection review'],
+  ['01-11','ENG|!English exam','PS|Timed practice: Bayes, distributions, regression'],
+  ['01-12','PS|Final revision: curve fitting, Z/t/F/chi-square','PS|Timed past-paper numericals'],
+  ['01-13','PS|!Probability & Statistics exam'],
+];
+const PLAN = ROWS.map(([md, ...bs]) => {
+  const k = (md.startsWith('12') ? '2026-' : '2027-') + md;
+  return { k, blocks: bs.map((s, i) => {
+    const [c, t] = s.split('|'), exam = t[0] === '!';
+    return { id: k + '#' + i, c, t: exam ? t.slice(1) : t, exam, xp: exam ? 150 : i ? 40 : 60 };
+  }) };
+});
+const BLOCKS = PLAN.flatMap((d) => d.blocks);
 
-        <div class="insight-list" id="insightList"></div>
+/* ---------- Helpers ---------- */
+const $ = (id) => document.getElementById(id);
+const dk = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const pk = (k) => { const [a, b, c] = k.split('-').map(Number); return new Date(a, b - 1, c); };
+const sh = (k, n) => { const d = pk(k); d.setDate(d.getDate() + n); return dk(d); };
+const gap = (a, b) => Math.round((pk(b) - pk(a)) / 864e5);
+const fmt = (k, o) => pk(k).toLocaleDateString(undefined, o || { day: 'numeric', month: 'short' });
 
-        <div class="prescription-box" id="prescriptionBox">
-          <div class="rx-item">
-            <div class="rx-label">Session Focus</div>
-            <div class="rx-val" id="rxFocus">Intervals / Strength</div>
-          </div>
-          <div class="rx-item">
-            <div class="rx-label">Target Zone</div>
-            <div class="rx-val" id="rxZone">Zone 3–5</div>
-          </div>
-          <div class="rx-item">
-            <div class="rx-label">Recommended Cap</div>
-            <div class="rx-val" id="rxDuration">60–90 min</div>
-          </div>
-        </div>
-      </div>
+/* ---------- State: completed sessions { blockId: dateCompleted }, saved in localStorage ---------- */
+const KEY = 'edu-dash-v2';
+let done = {};
+try { done = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {} };
 
-      <div class="card">
-        <div class="card-title-row">
-          <h2>7-Day Readiness Trend</h2>
-          <span style="font-size:11.5px; color:var(--text-muted);" id="avgScoreLabel">Avg: —</span>
-        </div>
+const seedBlocks = () => 0, seedXp = 0;
 
-        <div class="trend-bars" id="trendBars"></div>
+let today, doneBy;
+const act = (k) => seedBlocks(k) + (doneBy[k] || []).length;
+const xpOn = (k) => seedBlocks(k) * 50 + (doneBy[k] || []).reduce((s, b) => s + b.xp, 0);
+function streak() {
+  let k = act(today) ? today : sh(today, -1), n = 0;
+  while (act(k)) { n++; k = sh(k, -1); }
+  return n;
+}
 
-        <div class="trend-note">
-          <span>Sample baseline week + live Today</span>
-          <span id="bestDayLabel">Best: —</span>
-        </div>
-      </div>
-    </section>
+/* ---------- Rendering ---------- */
+const FLAME = `<svg viewBox="0 0 24 24" class="flame%OFF%" aria-hidden="true"><defs><linearGradient id="fg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff7a1a"/><stop offset="1" stop-color="#ffd166"/></linearGradient></defs><path fill="url(#fg)" d="M12 2c1 4-3 6-3 10a5 5 0 0 0 10 0c0-2-1-3-2-5-1 2-2 2-2 2 0-3-1-5-3-7z"/></svg>`;
 
-    <section class="card tasks-section" id="myTasksSection" aria-label="My Tasks">
-      <div class="card-title-row" style="margin-bottom:12px;">
-        <h2>My Tasks</h2>
-        <span style="font-size:12px; color:var(--text-muted);" id="taskCompletionMeta">0 completed today</span>
-      </div>
+function render() {
+  today = dk(new Date());
+  doneBy = {};
+  BLOCKS.forEach((b) => { if (done[b.id]) (doneBy[done[b.id]] = doneBy[done[b.id]] || []).push(b); });
 
-      <div class="tasks-toolbar">
-        <div class="tasks-tabs" role="tablist">
-          <button type="button" class="task-tab-btn active" id="taskTabDaily" role="tab">Daily</button>
-          <button type="button" class="task-tab-btn" id="taskTabBacklog" role="tab">Backlog</button>
-        </div>
+  const doneN = BLOCKS.filter((b) => done[b.id]).length, pct = Math.round(doneN / BLOCKS.length * 100);
+  const xp = seedXp + BLOCKS.filter((b) => done[b.id]).reduce((s, b) => s + b.xp, 0);
+  const lvl = Math.floor(xp / 500) + 1, into = xp % 500, s = streak();
 
-        <div class="task-day-nav" id="taskDayNav">
-          <button type="button" class="task-icon-btn" id="taskPrevDay" aria-label="Previous day">&larr;</button>
-          <span class="task-day-label" id="taskDayLabel">Today</span>
-          <button type="button" class="task-icon-btn" id="taskNextDay" aria-label="Next day">&rarr;</button>
-          <button type="button" class="task-icon-btn hidden" id="taskTodayBtn">Today</button>
-        </div>
-      </div>
+  // Header
+  const exams = Object.entries(COURSES).filter(([, c]) => c.e >= today).sort((a, b) => a[1].e.localeCompare(b[1].e));
+  const [nk, nc] = exams[0] || [];
+  $('lead').textContent = nk ? `Next exam: ${nk} ${gap(today, nc.e) ? 'in ' + gap(today, nc.e) + ' days' : 'today'} (${fmt(nc.e)})` : 'All exams complete. Well done.';
+  $('level').innerHTML = `Level ${lvl} &nbsp;<b>${xp.toLocaleString()} XP</b>`;
 
-      <form class="task-add-form" id="taskAddForm" autocomplete="off">
-        <input type="text" id="taskInput" class="task-add-input" placeholder="Add a training or daily task and press Enter..." aria-label="New task description" required />
-        <select id="taskCategory" class="task-select" aria-label="Category">
-          <option value="Training">Training</option>
-          <option value="Recovery">Recovery</option>
-          <option value="Work">Work</option>
-          <option value="Personal">Personal</option>
-        </select>
-        <select id="taskPriority" class="task-select" aria-label="Priority">
-          <option value="High">High</option>
-          <option value="Medium" selected>Medium</option>
-          <option value="Low">Low</option>
-        </select>
-        <button type="submit" class="btn-save">Add Task</button>
-      </form>
+  // Today's plan (or the next study day)
+  const day = PLAN.find((d) => d.k >= today) || PLAN[PLAN.length - 1];
+  const dayXp = day.blocks.filter((b) => done[b.id]).reduce((a, b) => a + b.xp, 0);
+  $('plan').innerHTML = `<h2>${day.k === today ? 'Today’s plan' : 'Next study day'}: ${fmt(day.k, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+    ${day.blocks.map((b) => `<div class="task ${done[b.id] ? 'done' : ''}"><button class="chk ${done[b.id] ? 'on' : ''}" data-id="${b.id}" aria-label="Mark session done">${done[b.id] ? '\u2713' : ''}</button>
+      <div class="t"><span class="tag">${b.c}${b.exam ? ' exam' : ''}</span><br><span>${b.t}</span></div><div class="xp">+${b.xp} XP</div></div>`).join('')} <p class="hint" style="margin:.75rem 0 0">${dayXp ? `${dayXp} XP earned from this day.` : 'Complete a session to earn XP and keep your streak.'}</p>`;
 
-      <div class="task-list" id="taskList"></div>
-    </section>
-  </div>
+  // Streak
+  const week = [6, 5, 4, 3, 2, 1, 0].map((i) => sh(today, -i));
+  $('streak').innerHTML = `<h2>Daily streak</h2><div class="streak">${FLAME.replace('%OFF%', s ? '' : ' off')}<div><div class="big">${s}</div><div class="sub">day streak</div></div></div>
+    <div class="week">${week.map((k) => `<span class="dot ${act(k) ? 'on' : ''}${k === today ? 'now' : ''}" title="${fmt(k)}">${fmt(k, { weekday: 'narrow' })}</span>`).join('')}</div>
+    <p class="hint" style="margin:1rem 0 0">${act(today) ? 'Streak secured for today.' : 'Complete a session today to extend your streak.'}</p>`;
 
-  <div id="toast" class="toast hidden" role="status"></div>
+  // Overall progress ring
+  const C = 2 * Math.PI * 52;
+  $('overall').innerHTML = `<h2>Overall progress</h2><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--track)" stroke-width="10"/>
+    <circle cx="60" cy="60" r="52" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${pct / 100 * C} ${C}"/></svg>
+    <div><div class="num">${pct}%</div><div class="sub">${doneN} of ${BLOCKS.length} sessions</div></div></div>`;
 
-  <script>
-    const STORAGE_KEY = 'halix_readiness_v1';
-    const BASELINE = { hrv: 68, rhr: 52, sleep: 80, resp: 14.0 };
-    const PRESETS = {
-      peak:     { hrv: 82, rhr: 48, sleep: 91, resp: 13.7 },
-      moderate: { hrv: 64, rhr: 54, sleep: 74, resp: 14.3 },
-      recover:  { hrv: 44, rhr: 61, sleep: 56, resp: 15.8 }
-    };
-    const DEFAULT_HISTORY = [
-      { day: 'Mon', score: 74 },
-      { day: 'Tue', score: 83 },
-      { day: 'Wed', score: 68 },
-      { day: 'Thu', score: 54 },
-      { day: 'Fri', score: 71 },
-      { day: 'Sat', score: 80 }
-    ];
-    const RING_RADIUS = 90;
-    const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+  // XP + 7-day bar graph
+  const days7 = week.map((k) => [k, xpOn(k)]), max = Math.max(50, ...days7.map((d) => d[1]));
+  $('xp').innerHTML = `<h2>XP progress</h2><div class="xphead"><span><b style="font-size:1.4rem">${into}</b> <span class="sub">/ 500 XP to Level ${lvl + 1}</span></span><span class="sub">Last 7 days</span></div>
+    <div class="track"><div class="fill" style="width:${into / 5}%"></div></div>
+    <div class="bars">${days7.map(([k, v]) => `<div title="${fmt(k)}: ${v} XP"><span>${v}</span><i style="height:${v / max * 78}\%"></i><span>${fmt(k, { weekday: 'short' })}</span></div>`).join('')}</div>`;
 
-    function clamp(val, min, max) { return Math.max(min, Math.min(max, val)); }
+  // Exams section
+  const allExams = Object.entries(COURSES).sort((a, b) => a[1].e.localeCompare(b[1].e));
+  const remCount = exams.length;
+  $('exams').innerHTML = `<div class="exams-head"><h2>Exams</h2><span class="sub">${remCount ? `${remCount} of ${allExams.length} remaining` : 'All exams completed'}</span></div> <div class="exams">${allExams.map(([key, c]) => { const d = gap(today, c.e); const status = d > 1 ? `in ${d} days` : d === 1 ? 'Tomorrow' : d === 0 ? 'Today' : 'Done';
+      return `<div class="ex ${d < 0 ? 'past' : ''}${nk === key ? 'next' : ''}">
+        <div class="ex-top"><b>${key === 'ENG' ? 'English' : key === 'PS' ? 'Probability' : key}</b>${c.c ? `<span class="ex-code">${c.c}</span>` : ''}</div>
+        <span class="ex-name" title="${c.n}">${c.n}</span>
+        <span class="ex-date">${fmt(c.e, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
+        <small>${status}</small>
+      </div>`;
+    }).join('')}</div>`;
 
-    function loadSaved() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.metrics) return parsed;
-        }
-      } catch (e) {}
-      return { metrics: { hrv: 78, rhr: 49, sleep: 88, resp: 13.8 }, history: DEFAULT_HISTORY };
-    }
+  // Course completion
+  $('courses').innerHTML = `<h2>Course completion</h2>` + Object.entries(COURSES).map(([key, c]) => {
+    const bl = BLOCKS.filter((b) => b.c === key), n = bl.filter((b) => done[b.id]).length, left = gap(today, c.e);
+    return `<div class="course"><div class="top"><span>${c.n}</span><span>${Math.round(n / bl.length * 100)}%</span></div>
+      <div class="track"><div class="fill" style="width:${n / bl.length * 100}%"></div></div>
+      <div class="meta"><span>${c.c || key} &middot; ${n}/${bl.length} sessions</span><span>${left > 0 ? `Exam ${fmt(c.e)}, in${left} days` : left === 0 ? 'Exam today' : 'Exam date passed'}</span></div></div>`;
+  }).join('');
 
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ metrics: state.metrics, history: state.history }));
-      } catch (e) {}
-    }
+  // Activity heatmap: 15 weeks ending with this week
+  const WEEKS = 15, start = sh(today, -pk(today).getDay() - (WEEKS - 1) * 7);
+  let cells = '';
+  for (let i = 0; i < WEEKS * 7; i++) {
+    const k = sh(start, i), a = act(k);
+    cells += `<div class="cell ${k > today ? 'fut' : 'l' + Math.min(a, 3)}" title="${fmt(k)}: ${a} session${a === 1 ? '' : 's'}"></div>`;
+  }
+  $('heat').innerHTML = `<h2>Activity</h2><div class="heat">${cells}</div>
+    <div class="legend">Less <div class="cell"></div><div class="cell l1"></div><div class="cell l2"></div><div class="cell l3"></div> More</div>`;
+}
 
-    const saved = loadSaved();
-    const state = { metrics: saved.metrics, history: saved.history, toastTimer: null };
+// Completing a session records the date you finished it; click again to undo
+$('plan').addEventListener('click', (e) => {
+  const b = e.target.closest('.chk');
+  if (!b) return;
+  if (done[b.dataset.id]) delete done[b.dataset.id]; else done[b.dataset.id] = today;
+  persist(); render();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+render();
 
-    function computeReadiness(m) {
-      const hrvScore = clamp(75 + (m.hrv - BASELINE.hrv) * 1.15, 20, 100);
-      const rhrScore = clamp(75 + (BASELINE.rhr - m.rhr) * 2.8, 20, 100);
-      const sleepScore = clamp(m.sleep, 25, 100);
-      const respDev = m.resp - BASELINE.resp;
-      const respScore = respDev <= 0.3
-        ? clamp(92 - Math.abs(respDev) * 10, 60, 100)
-        : clamp(90 - (respDev - 0.3) * 28, 20, 90);
-      return Math.round(clamp((hrvScore * 0.35) + (rhrScore * 0.25) + (sleepScore * 0.28) + (respScore * 0.12), 10, 99));
-    }
-
-    function getTier(score) {
-      if (score >= 80) {
-        return {
-          key: 'peak',
-          badge: 'Peak · Train Hard',
-          headline: 'Green light for high intensity',
-          copy: 'Your autonomic balance and sleep architecture point to strong physiological readiness this morning.',
-          colors: ['#10b981', '#06b6d4', '#6366f1'],
-          focus: 'Intervals / Heavy Lift',
-          zone: 'Zone 3–5',
-          duration: '60–90 min'
-        };
-      }
-      if (score >= 60) {
-        return {
-          key: 'moderate',
-          badge: 'Balanced · Moderate',
-          headline: 'Stay steady, avoid peak strain',
-          copy: 'You are reasonably recovered for productive aerobic or technical work without chasing max effort.',
-          colors: ['#f59e0b', '#06b6d4', '#3b82f6'],
-          focus: 'Tempo / Skill Work',
-          zone: 'Zone 2–3',
-          duration: '40–60 min'
-        };
-      }
-      return {
-        key: 'recover',
-        badge: 'Low · Prioritize Recovery',
-        headline: 'Dial back and recharge today',
-        copy: 'Overnight markers show elevated systemic stress. Light movement and early sleep will pay off more than hard volume.',
-        colors: ['#f43f5e', '#a855f7', '#6366f1'],
-        focus: 'Mobility / Easy Walk',
-        zone: 'Zone 1',
-        duration: '20–35 min'
-      };
-    }
-
-    function setDeltaBadge(el, text, cls) {
-      el.textContent = text;
-      el.className = `delta-badge ${cls}`;
-    }
-
-    function buildInsights(m, score) {
-      const insights = [];
-      const hrvDiff = m.hrv - BASELINE.hrv;
-      const rhrDiff = m.rhr - BASELINE.rhr;
-      const sleepDiff = m.sleep - BASELINE.sleep;
-      const respDiff = Number((m.resp - BASELINE.resp).toFixed(1));
-
-      if (hrvDiff >= 6) {
-        insights.push({ cls: '', title: 'Parasympathetic rebound', tag: `HRV +${hrvDiff} ms`, body: 'Overnight HRV sits comfortably above your baseline, signaling strong nervous system recovery for demanding intervals or strength work.' });
-      } else if (hrvDiff <= -10) {
-        insights.push({ cls: 'bad', title: 'Suppressed HRV signal', tag: `HRV ${hrvDiff} ms`, body: 'Heart rate variability dipped noticeably below baseline, commonly linked to accumulated training load, late meals, or poor recovery.' });
-      } else {
-        insights.push({ cls: 'warn', title: 'HRV near baseline', tag: `HRV ${hrvDiff >= 0 ? '+' : ''}${hrvDiff} ms`, body: 'Autonomic tone is steady. Pair today’s session with a thorough warm-up and check perceived effort midway.' });
-      }
-
-      if (rhrDiff >= 4) {
-        insights.push({ cls: 'bad', title: 'Elevated resting heart rate', tag: `+${rhrDiff} bpm`, body: 'Your heart worked harder overnight than usual—keep hydration high and avoid stacking high-intensity intervals today.' });
-      } else if (rhrDiff <= -2) {
-        insights.push({ cls: '', title: 'Efficient cardiac recovery', tag: `${rhrDiff} bpm`, body: 'A lower resting heart rate confirms minimal residual strain from yesterday’s activity.' });
-      }
-
-      if (sleepDiff <= -10) {
-        insights.push({ cls: 'warn', title: 'Sleep debt carrying over', tag: `${sleepDiff}% vs base`, body: 'Lower sleep quality reduces reaction speed and glycogen restoration. Aim for 30–45 extra minutes in bed tonight.' });
-      } else if (sleepDiff >= 5) {
-        insights.push({ cls: '', title: 'Restorative sleep window', tag: `+${sleepDiff}% vs base`, body: 'High overnight sleep quality reinforced tissue repair and morning cognitive sharpness.' });
-      }
-
-      if (respDiff >= 0.8) {
-        insights.push({ cls: 'bad', title: 'Respiratory rate elevated', tag: `+${respDiff} br/min`, body: 'Breathing rate is notably above your baseline—often an early cue of thermal stress, dehydration, or coming down with fatigue.' });
-      } else if (score >= 80 && insights.length < 3) {
-        insights.push({ cls: '', title: 'Stable overnight breathing', tag: `${respDiff >= 0 ? '+' : ''}${respDiff} br/min`, body: 'Consistent respiratory cadence aligns well with your other markers, rounding out a clean morning recovery profile.' });
-      }
-
-      return insights.slice(0, 3);
-    }
-
-    function showToast(message) {
-      const el = document.getElementById('toast');
-      el.textContent = message;
-      el.classList.remove('hidden');
-      clearTimeout(state.toastTimer);
-      state.toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
-    }
-
-    function render() {
-      const m = state.metrics;
-      const score = computeReadiness(m);
-      const tier = getTier(score);
-
-      document.body.dataset.tier = tier.key;
-      document.getElementById('gradStop1').setAttribute('stop-color', tier.colors[0]);
-      document.getElementById('gradStop2').setAttribute('stop-color', tier.colors[1]);
-      document.getElementById('gradStop3').setAttribute('stop-color', tier.colors[2]);
-
-      const ring = document.getElementById('ringProgress');
-      ring.style.strokeDasharray = `${RING_CIRCUMFERENCE}`;
-      ring.style.strokeDashoffset = `${RING_CIRCUMFERENCE * (1 - score / 100)}`;
-
-      document.getElementById('scoreNumber').textContent = score;
-      document.getElementById('tierBadge').textContent = tier.badge;
-      document.getElementById('guidanceHeadline').textContent = tier.headline;
-      document.getElementById('guidanceCopy').textContent = tier.copy;
-
-      document.getElementById('pillRecover').classList.toggle('active', tier.key === 'recover');
-      document.getElementById('pillModerate').classList.toggle('active', tier.key === 'moderate');
-      document.getElementById('pillPeak').classList.toggle('active', tier.key === 'peak');
-
-      document.getElementById('rxFocus').textContent = tier.focus;
-      document.getElementById('rxZone').textContent = tier.zone;
-      document.getElementById('rxDuration').textContent = tier.duration;
-
-      document.getElementById('hrvVal').textContent = m.hrv;
-      document.getElementById('hrvSlider').value = m.hrv;
-      const hrvD = m.hrv - BASELINE.hrv;
-      setDeltaBadge(document.getElementById('hrvDelta'), `${hrvD >= 0 ? '+' : ''}${hrvD} ms`, hrvD >= 3 ? 'delta-good' : hrvD <= -8 ? 'delta-bad' : 'delta-warn');
-
-      document.getElementById('rhrVal').textContent = m.rhr;
-      document.getElementById('rhrSlider').value = m.rhr;
-      const rhrD = m.rhr - BASELINE.rhr;
-      setDeltaBadge(document.getElementById('rhrDelta'), `${rhrD >= 0 ? '+' : ''}${rhrD} bpm`, rhrD <= -1 ? 'delta-good' : rhrD >= 4 ? 'delta-bad' : 'delta-warn');
-
-      document.getElementById('sleepVal').textContent = m.sleep;
-      document.getElementById('sleepSlider').value = m.sleep;
-      const slpD = m.sleep - BASELINE.sleep;
-      setDeltaBadge(document.getElementById('sleepDelta'), `${slpD >= 0 ? '+' : ''}${slpD}%`, slpD >= 0 ? 'delta-good' : slpD <= -12 ? 'delta-bad' : 'delta-warn');
-
-      document.getElementById('respVal').textContent = m.resp.toFixed(1);
-      document.getElementById('respSlider').value = m.resp;
-      const rspD = Number((m.resp - BASELINE.resp).toFixed(1));
-      setDeltaBadge(document.getElementById('respDelta'), `${rspD >= 0 ? '+' : ''}${rspD.toFixed(1)}`, rspD <= 0.3 ? 'delta-good' : rspD >= 0.8 ? 'delta-bad' : 'delta-warn');
-
-      const insights = buildInsights(m, score);
-      document.getElementById('insightList').innerHTML = insights.map(ins => `
-        <article class="insight-item ${ins.cls}">
-          <div class="insight-head">
-            <span>${ins.title}</span>
-            <span style="font-size:11.5px; color:var(--text-subtle); font-variant-numeric:tabular-nums;">${ins.tag}</span>
-          </div>
-          <p class="insight-body">${ins.body}</p>
-        </article>
-      `).join('');
-
-      const week = [...state.history, { day: 'Today', score, isToday: true }];
-      const avg = Math.round(week.reduce((acc, d) => acc + d.score, 0) / week.length);
-      const best = week.reduce((max, d) => (d.score > max.score ? d : max), week[0]);
-
-      document.getElementById('avgScoreLabel').textContent = `Avg: ${avg}`;
-      document.getElementById('bestDayLabel').textContent = `Best: ${best.day} (${best.score})`;
-
-      document.getElementById('trendBars').innerHTML = week.map(d => {
-        const cls = d.score >= 80 ? 'peak' : d.score >= 60 ? 'moderate' : 'recover';
-        return `
-          <div class="trend-col ${d.isToday ? 'is-today' : ''}">
-            <span class="trend-score">${d.score}</span>
-            <div class="trend-track" title="${d.day}: ${d.score} readiness">
-              <div class="trend-fill ${cls}" style="height:${d.score}%;"></div>
-            </div>
-            <span class="trend-day">${d.day}</span>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function init() {
-      const now = new Date();
-      document.getElementById('morningDate').textContent = now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-      document.getElementById('hrvSlider').addEventListener('input', (e) => { state.metrics.hrv = Number(e.target.value); render(); });
-      document.getElementById('rhrSlider').addEventListener('input', (e) => { state.metrics.rhr = Number(e.target.value); render(); });
-      document.getElementById('sleepSlider').addEventListener('input', (e) => { state.metrics.sleep = Number(e.target.value); render(); });
-      document.getElementById('respSlider').addEventListener('input', (e) => { state.metrics.resp = Number(e.target.value); render(); });
-
-      document.querySelectorAll('[data-preset]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const p = PRESETS[btn.dataset.preset];
-          if (p) { state.metrics = { ...p }; render(); }
-        });
-      });
-
-      document.getElementById('logTodayBtn').addEventListener('click', () => {
-        saveState();
-        showToast(`Saved morning readiness score (${computeReadiness(state.metrics)}) locally`);
-      });
-
-      render();
-    }
-
-    const TASKS_STORAGE_KEY = 'halix_tasks_v1';
-    const TASK_STATUSES = ['Not started', 'In progress', 'Done'];
-
-    function toDateKey(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
-    function parseDateKey(key) { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); }
-    function getTodayKey() { return toDateKey(new Date()); }
-    function shiftDateKey(key, days) { const d = parseDateKey(key); d.setDate(d.getDate() + days); return toDateKey(d); }
-    function escHtml(str) {
-      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    }
-
-    function loadHalixTasks() {
-      try {
-        const raw = localStorage.getItem(TASKS_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) return parsed;
-        }
-      } catch (e) {}
-      const today = getTodayKey();
-      return [
-        { id: 'hx_1', title: '45-min Zone 4 threshold intervals', category: 'Training', priority: 'High', status: 'Not started', date: today },
-        { id: 'hx_2', title: '10-min post-workout mobility stretch', category: 'Recovery', priority: 'Medium', status: 'Not started', date: today },
-        { id: 'hx_3', title: 'Log protein & hydration target (3L)', category: 'Personal', priority: 'Low', status: 'Done', date: today }
-      ];
-    }
-
-    const taskState = { tasks: loadHalixTasks(), view: 'daily', selectedDate: getTodayKey() };
-
-    function saveHalixTasks() {
-      try { localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(taskState.tasks)); } catch (e) {}
-    }
-
-    function renderTasks() {
-      const today = getTodayKey();
-      const score = computeReadiness(state.metrics);
-      const todayTasks = taskState.tasks.filter(t => t.date === today);
-      const todayDone = todayTasks.filter(t => t.status === 'Done').length;
-      document.getElementById('navTaskBadge').textContent = `${todayDone}/${todayTasks.length}`;
-
-      document.getElementById('taskTabDaily').classList.toggle('active', taskState.view === 'daily');
-      document.getElementById('taskTabBacklog').classList.toggle('active', taskState.view === 'backlog');
-      document.getElementById('taskDayNav').classList.toggle('hidden', taskState.view !== 'daily');
-      document.getElementById('taskTodayBtn').classList.toggle('hidden', taskState.selectedDate === today);
-
-      const dLabel = taskState.selectedDate === today
-        ? 'Today'
-        : taskState.selectedDate === shiftDateKey(today, -1)
-          ? 'Yesterday'
-          : parseDateKey(taskState.selectedDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-      document.getElementById('taskDayLabel').textContent = dLabel;
-
-      const visible = taskState.tasks
-        .filter(t => taskState.view === 'backlog' ? t.date === null : t.date === taskState.selectedDate)
-        .sort((a, b) => ((a.status === 'Done') - (b.status === 'Done')));
-
-      const doneCount = visible.filter(t => t.status === 'Done').length;
-      document.getElementById('taskCompletionMeta').textContent =
-        taskState.view === 'backlog' ? `${visible.length} undated in backlog` : `${doneCount} / ${visible.length} completed`;
-
-      const listEl = document.getElementById('taskList');
-      if (visible.length === 0) {
-        listEl.innerHTML = `<div class="task-empty">${taskState.view === 'backlog' ? 'Backlog is clear.' : 'No tasks for this day. Type above and press Enter.'}</div>`;
-        return;
-      }
-
-      listEl.innerHTML = visible.map(t => {
-        const done = t.status === 'Done';
-        const inProg = t.status === 'In progress';
-        const overdue = Boolean(t.date && t.date < today && !done);
-        const lowReadinessClash = !done && score < 60 && t.category === 'Training' && t.priority === 'High';
-        const rowCls = ['task-row', done ? 'is-done' : '', overdue ? 'is-overdue' : '', inProg && !overdue ? 'is-in-progress' : ''].join(' ').trim();
-
-        return `
-          <div class="${rowCls}" data-tid="${t.id}">
-            <button type="button" class="task-check" data-tact="toggle" aria-label="Toggle complete">${done ? '&#10003;' : inProg ? '&bull;' : ''}</button>
-            <div class="task-info">
-              <div class="task-title">${escHtml(t.title)}</div>
-              <div class="task-meta">
-                <span class="task-chip">${escHtml(t.category)}</span>
-                <span class="task-chip ${t.priority === 'High' ? 'high' : ''}">${escHtml(t.priority)}</span>
-                ${overdue ? '<span class="task-chip overdue">Overdue</span>' : ''}
-                ${lowReadinessClash ? '<span class="task-chip readiness-tip">Low readiness: consider scaling back</span>' : ''}
-              </div>
-            </div>
-            <div class="task-controls">
-              <select class="task-select" data-tact="status" aria-label="Task status">
-                ${TASK_STATUSES.map(s => `<option value="${s}" ${t.status === s ? 'selected' : ''}>${s}</option>`).join('')}
-              </select>
-              <button type="button" class="task-del-btn" data-tact="delete" aria-label="Delete task">Delete</button>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      listEl.querySelectorAll('.task-row').forEach(row => {
-        const id = row.dataset.tid;
-        row.querySelector('[data-tact="toggle"]').addEventListener('click', () => {
-          const item = taskState.tasks.find(x => x.id === id);
-          if (!item) return;
-          item.status = item.status === 'Done' ? 'Not started' : 'Done';
-          saveHalixTasks();
-          renderTasks();
-        });
-        row.querySelector('[data-tact="status"]').addEventListener('change', (e) => {
-          const item = taskState.tasks.find(x => x.id === id);
-          if (!item) return;
-          item.status = e.target.value;
-          saveHalixTasks();
-          renderTasks();
-        });
-        row.querySelector('[data-tact="delete"]').addEventListener('click', () => {
-          taskState.tasks = taskState.tasks.filter(x => x.id !== id);
-          saveHalixTasks();
-          renderTasks();
-        });
-      });
-    }
-
-    function initTasks() {
-      document.getElementById('jumpTasksBtn').addEventListener('click', () => {
-        document.getElementById('myTasksSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        setTimeout(() => document.getElementById('taskInput').focus(), 250);
-      });
-      document.getElementById('taskTabDaily').addEventListener('click', () => { taskState.view = 'daily'; renderTasks(); });
-      document.getElementById('taskTabBacklog').addEventListener('click', () => { taskState.view = 'backlog'; renderTasks(); });
-      document.getElementById('taskPrevDay').addEventListener('click', () => { taskState.selectedDate = shiftDateKey(taskState.selectedDate, -1); renderTasks(); });
-      document.getElementById('taskNextDay').addEventListener('click', () => { taskState.selectedDate = shiftDateKey(taskState.selectedDate, 1); renderTasks(); });
-      document.getElementById('taskTodayBtn').addEventListener('click', () => { taskState.selectedDate = getTodayKey(); renderTasks(); });
-
-      document.getElementById('taskAddForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const inp = document.getElementById('taskInput');
-        const title = inp.value.trim();
-        if (!title) return;
-        taskState.tasks.unshift({
-          id: 'hx_' + Date.now().toString(36),
-          title,
-          category: document.getElementById('taskCategory').value,
-          priority: document.getElementById('taskPriority').value,
-          status: 'Not started',
-          date: taskState.view === 'backlog' ? null : taskState.selectedDate
-        });
-        inp.value = '';
-        saveHalixTasks();
-        renderTasks();
-        inp.focus();
-      });
-
-      const origRender = render;
-      render = function () { origRender(); renderTasks(); };
-      renderTasks();
-    }
-
-    init();
-    initTasks();
-  </script>
-</body>
-</html>
+/* ---------- Live clock and countdown to your next exam (00:00 on exam day, local time) ---------- */
+function tick() {
+  const now = new Date(), nowKey = dk(now);
+  $('clock').textContent = now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });$('clockdate').textContent = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const next = Object.entries(COURSES).filter(([, c]) => c.e >= nowKey).sort((a, b) => a[1].e.localeCompare(b[1].e))[0];
+  const left = next ? Math.max(0, Math.floor((pk(next[1].e) - now) / 1000)) : 0;
+  [Math.floor(left / 86400
