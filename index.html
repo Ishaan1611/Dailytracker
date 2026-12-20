@@ -74,21 +74,10 @@
   .cd b { display:block; font-size:1.8rem; line-height:1.1; } .cd span { font-size:.75rem; color:var(--muted); }
   .cdwrap { text-align:right; } .cdwrap .sub { margin-bottom:.5rem; }
   @media (max-width:900px){ .cdwrap { text-align:left; } }
-
-  /* Exams section */
-  .exams-head { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:1rem; gap:.5rem; flex-wrap:wrap; }
-  .exams-head h2 { margin:0; }
-  .exams { display:grid; grid-template-columns:repeat(auto-fit,minmax(10.5rem,1fr)); gap:.7rem; }
-  .ex { display:flex; flex-direction:column; gap:.2rem; padding:.9rem; border-radius:14px; border:1px solid var(--border); background:var(--track); transition:border-color .2s; }
-  .ex .ex-top { display:flex; justify-content:space-between; align-items:center; gap:.4rem; }
-  .ex b { font-size:1.05rem; }
-  .ex .ex-code { font-size:.72rem; color:var(--muted); }
-  .ex .ex-name { font-size:.8rem; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .ex .ex-date { font-size:.9rem; margin-top:.35rem; font-weight:500; }
-  .ex small { color:var(--muted); font-size:.78rem; }
-  .ex.next { border-color:var(--accent); background:rgba(108,155,255,.10); }
-  .ex.next small { color:var(--accent); font-weight:600; }
-  .ex.past { opacity:.45; }
+  .exams { display:grid; grid-template-columns:repeat(auto-fit,minmax(8rem,1fr)); gap:.6rem; }
+  .ex { display:flex; flex-direction:column; padding:.75rem; border-radius:14px; border:1px solid var(--border); background:var(--track); }
+  .ex b { font-size:1.05rem; } .ex small { color:var(--muted); }
+  .ex.next { border-color:var(--accent); } .ex.next small { color:var(--accent); } .ex.past { opacity:.5; }
   footer { margin-top:1.5rem; text-align:center; }
 </style>
 </head>
@@ -169,11 +158,12 @@ const gap = (a, b) => Math.round((pk(b) - pk(a)) / 864e5);
 const fmt = (k, o) => pk(k).toLocaleDateString(undefined, o || { day: 'numeric', month: 'short' });
 
 /* ---------- State: completed sessions { blockId: dateCompleted }, saved in localStorage ---------- */
-const KEY = 'edu-dash-v2';
+const KEY = 'edu-dash-v2'; // new key, so any earlier progress is reset
 let done = {};
 try { done = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {} };
 
+/* Everything starts from zero: no sample history. */
 const seedBlocks = () => 0, seedXp = 0;
 
 let today, doneBy;
@@ -208,12 +198,13 @@ function render() {
   const dayXp = day.blocks.filter((b) => done[b.id]).reduce((a, b) => a + b.xp, 0);
   $('plan').innerHTML = `<h2>${day.k === today ? 'Today’s plan' : 'Next study day'}: ${fmt(day.k, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
     ${day.blocks.map((b) => `<div class="task ${done[b.id] ? 'done' : ''}"><button class="chk ${done[b.id] ? 'on' : ''}" data-id="${b.id}" aria-label="Mark session done">${done[b.id] ? '\u2713' : ''}</button>
-      <div class="t"><span class="tag">${b.c}${b.exam ? ' exam' : ''}</span><br><span>${b.t}</span></div><div class="xp">+${b.xp} XP</div></div>`).join('')} <p class="hint" style="margin:.75rem 0 0">${dayXp ? `${dayXp} XP earned from this day.` : 'Complete a session to earn XP and keep your streak.'}</p>`;
+      <div class="t"><span class="tag">${b.c}${b.exam ? ' exam' : ''}</span><br><span>${b.t}</span></div><div class="xp">+${b.xp} XP</div></div>`).join('')}
+    <p class="hint" style="margin:.75rem 0 0">${dayXp ? `${dayXp} XP earned from this day.` : 'Complete a session to earn XP and keep your streak.'}</p>`;
 
   // Streak
   const week = [6, 5, 4, 3, 2, 1, 0].map((i) => sh(today, -i));
   $('streak').innerHTML = `<h2>Daily streak</h2><div class="streak">${FLAME.replace('%OFF%', s ? '' : ' off')}<div><div class="big">${s}</div><div class="sub">day streak</div></div></div>
-    <div class="week">${week.map((k) => `<span class="dot ${act(k) ? 'on' : ''}${k === today ? 'now' : ''}" title="${fmt(k)}">${fmt(k, { weekday: 'narrow' })}</span>`).join('')}</div>
+    <div class="week">${week.map((k) => `<span class="dot ${act(k) ? 'on' : ''} ${k === today ? 'now' : ''}" title="${fmt(k)}">${fmt(k, { weekday: 'narrow' })}</span>`).join('')}</div>
     <p class="hint" style="margin:1rem 0 0">${act(today) ? 'Streak secured for today.' : 'Complete a session today to extend your streak.'}</p>`;
 
   // Overall progress ring
@@ -226,26 +217,20 @@ function render() {
   const days7 = week.map((k) => [k, xpOn(k)]), max = Math.max(50, ...days7.map((d) => d[1]));
   $('xp').innerHTML = `<h2>XP progress</h2><div class="xphead"><span><b style="font-size:1.4rem">${into}</b> <span class="sub">/ 500 XP to Level ${lvl + 1}</span></span><span class="sub">Last 7 days</span></div>
     <div class="track"><div class="fill" style="width:${into / 5}%"></div></div>
-    <div class="bars">${days7.map(([k, v]) => `<div title="${fmt(k)}: ${v} XP"><span>${v}</span><i style="height:${v / max * 78}\%"></i><span>${fmt(k, { weekday: 'short' })}</span></div>`).join('')}</div>`;
+    <div class="bars">${days7.map(([k, v]) => `<div title="${fmt(k)}: ${v} XP"><span>${v}</span><i style="height:${v / max * 78}%"></i><span>${fmt(k, { weekday: 'short' })}</span></div>`).join('')}</div>`;
 
-  // Exams section
-  const allExams = Object.entries(COURSES).sort((a, b) => a[1].e.localeCompare(b[1].e));
-  const remCount = exams.length;
-  $('exams').innerHTML = `<div class="exams-head"><h2>Exams</h2><span class="sub">${remCount ? `${remCount} of ${allExams.length} remaining` : 'All exams completed'}</span></div> <div class="exams">${allExams.map(([key, c]) => { const d = gap(today, c.e); const status = d > 1 ? `in ${d} days` : d === 1 ? 'Tomorrow' : d === 0 ? 'Today' : 'Done';
-      return `<div class="ex ${d < 0 ? 'past' : ''}${nk === key ? 'next' : ''}">
-        <div class="ex-top"><b>${key === 'ENG' ? 'English' : key === 'PS' ? 'Probability' : key}</b>${c.c ? `<span class="ex-code">${c.c}</span>` : ''}</div>
-        <span class="ex-name" title="${c.n}">${c.n}</span>
-        <span class="ex-date">${fmt(c.e, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
-        <small>${status}</small>
-      </div>`;
-    }).join('')}</div>`;
+  // Exam schedule
+  $('exams').innerHTML = `<h2>Exam schedule</h2><div class="exams">${Object.entries(COURSES).sort((a, b) => a[1].e.localeCompare(b[1].e)).map(([key, c]) => {
+    const d = gap(today, c.e);
+    return `<div class="ex ${d < 0 ? 'past' : ''} ${nk === key ? 'next' : ''}"><b>${key}</b><span>${fmt(c.e, { weekday: 'short', day: 'numeric', month: 'short' })}</span><small>${d > 0 ? 'in ' + d + ' days' : d === 0 ? 'Today' : 'Done'}</small></div>`;
+  }).join('')}</div>`;
 
   // Course completion
   $('courses').innerHTML = `<h2>Course completion</h2>` + Object.entries(COURSES).map(([key, c]) => {
     const bl = BLOCKS.filter((b) => b.c === key), n = bl.filter((b) => done[b.id]).length, left = gap(today, c.e);
     return `<div class="course"><div class="top"><span>${c.n}</span><span>${Math.round(n / bl.length * 100)}%</span></div>
       <div class="track"><div class="fill" style="width:${n / bl.length * 100}%"></div></div>
-      <div class="meta"><span>${c.c || key} &middot; ${n}/${bl.length} sessions</span><span>${left > 0 ? `Exam ${fmt(c.e)}, in${left} days` : left === 0 ? 'Exam today' : 'Exam date passed'}</span></div></div>`;
+      <div class="meta"><span>${c.c || key} &middot; ${n}/${bl.length} sessions</span><span>${left > 0 ? `Exam ${fmt(c.e)}, in ${left} days` : left === 0 ? 'Exam today' : 'Exam date passed'}</span></div></div>`;
   }).join('');
 
   // Activity heatmap: 15 weeks ending with this week
@@ -272,7 +257,19 @@ render();
 /* ---------- Live clock and countdown to your next exam (00:00 on exam day, local time) ---------- */
 function tick() {
   const now = new Date(), nowKey = dk(now);
-  $('clock').textContent = now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });$('clockdate').textContent = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  $('clock').textContent = now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  $('clockdate').textContent = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  // Next exam = earliest exam date that is today or later; it stays selected through exam day
   const next = Object.entries(COURSES).filter(([, c]) => c.e >= nowKey).sort((a, b) => a[1].e.localeCompare(b[1].e))[0];
   const left = next ? Math.max(0, Math.floor((pk(next[1].e) - now) / 1000)) : 0;
-  [Math.floor(left / 86400
+  [Math.floor(left / 86400), Math.floor(left % 86400 / 3600), Math.floor(left % 3600 / 60), left % 60]
+    .forEach((v, i) => { $('cd-' + 'dhms'[i]).textContent = String(v).padStart(2, '0'); });
+  $('cdlabel').textContent = !next ? 'All exams done. Well done, Ishaan!'
+    : left ? `Time left until ${next[0]} exam, ${fmt(next[1].e, { day: 'numeric', month: 'long', year: 'numeric' })}`
+    : `${next[0]} exam is today. Good luck!`;
+  if (nowKey !== today) render();   // new day: refresh plan, streak and heatmap
+}
+tick(); setInterval(tick, 1000);
+</script>
+</body>
+</html>
